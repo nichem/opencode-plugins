@@ -1,6 +1,7 @@
 import { Model, Provider } from "@opencode/plugin";
 import { QoderLanguageModel } from "./language-model.js";
-import { discoverModels } from "./models.js";
+import { bundledModels } from "./models.js";
+import { startModelDiscovery } from "./discovery.js";
 import { QODER_CN } from "./constants.js";
 import { CONNECTION_PAT } from "./auth.js";
 
@@ -57,13 +58,8 @@ export async function setupQoder(ctx, options = {}, region = QODER_CN) {
         return { ...sdkOptions, [CONNECTION_PAT]: credential?.key };
     };
 
-    // Credential resolution errors should not prevent the provider from being registered.
-    let discoveryOptions = {};
-    if (options.discoverModels !== false) {
-        try { discoveryOptions = await resolveOptions(); } catch { /* bundled models remain usable after reconnecting */ }
-    }
-    const definitions = await discoverModels({ ...discoveryOptions, discoverModels: options.discoverModels }, region);
-    const inventory = new Map(definitions.map(model => [model.id, model]));
+    let definitions = bundledModels(region);
+    let inventory = new Map(definitions.map(model => [model.id, model]));
 
     await ctx.aisdk.hook("language", event => {
         if (event.model.providerID !== id) return;
@@ -89,5 +85,15 @@ export async function setupQoder(ctx, options = {}, region = QODER_CN) {
     });
     if (options.setDefault === true) {
         await ctx.model.transform(editor => editor.default.set(id, "auto"));
+    }
+    if (options.discoverModels !== false) {
+        return startModelDiscovery({ ctx, id, region, resolveOptions, publish: async models => {
+            if (JSON.stringify(models) === JSON.stringify(definitions)) return;
+            definitions = models;
+            inventory = new Map(models.map(model => [model.id, model]));
+            // Re-evaluate the existing transform, preserving the host's ordering
+            // and other providers instead of appending registrations after setup.
+            await ctx.provider.reload();
+        } });
     }
 }

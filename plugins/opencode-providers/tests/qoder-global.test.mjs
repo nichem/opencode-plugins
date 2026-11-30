@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { syncBuiltinESMExports } from "node:module";
 import { Schema } from "effect";
 import { Model } from "@opencode/schema/model";
-import { Provider } from "@opencode/schema/provider";
 import plugin from "../src/index.js";
 import { CONNECTION_PAT, resolveQoderCredentials } from "../src/providers/qoder/auth.js";
 import { discoverModels } from "../src/providers/qoder/models.js";
@@ -14,6 +13,7 @@ import { modelInfo } from "../src/providers/qoder/index.js";
 import { getMachineId } from "../src/providers/qoder/cosy.js";
 import { QODER_GLOBAL } from "../src/providers/qoder-global/constants.js";
 import { QODER_CN } from "../src/providers/qoder/constants.js";
+import { providerState, waitFor } from "./provider-host.mjs";
 
 function host(providers = {}, keys = {}) {
     const records = [], hooks = [], methods = [], defaults = [], integrations = new Map();
@@ -33,11 +33,7 @@ function host(providers = {}, keys = {}) {
                 },
             },
         },
-        provider: { transform: async fn => fn({ add(record) {
-            Schema.decodeUnknownSync(Provider.Info)(record.info);
-            record.models.forEach(model => Schema.decodeUnknownSync(Model.Info)(model));
-            records.push(record);
-        } }) },
+        ...providerState(records),
         aisdk: { hook: async (name, run, scope) => hooks.push({ name, run, scope }) },
         model: { transform: async fn => fn({ default: { set: (...args) => defaults.push(args) } }) },
     };
@@ -169,7 +165,7 @@ test("Qoder Global registration, authentication and discovery are region-isolate
         assert.equal(chats.length, 6);
     });
 
-    await t.test("discover advertised models and send their IDs, capabilities and variants", async () => {
+    await t.test("discover advertised models and send their IDs, capabilities and variants", async t => {
         const requests = [];
         globalThis.fetch = async (url, init) => {
             requests.push(url);
@@ -182,7 +178,8 @@ test("Qoder Global registration, authentication and discovery are region-isolate
                 is_vl: true, max_input_tokens: 123456, thinking_config: { enabled: { efforts: { high: {}, xhigh: {} } }, disabled: true } }] });
         };
         const h = host({ qoder: { discoverModels: false } }, { "qoder-global": "pt-fixture-discovery" });
-        await plugin.setup(h.ctx);
+        t.after(await plugin.setup(h.ctx));
+        await waitFor(() => h.records[1].models.some(model => model.id === "fixture-qoduck"));
         assert.ok(requests.every(url => new URL(url).hostname.endsWith(".qoder.sh")));
         assert.equal(h.records[0].models.some(model => model.id === "fixture-qoduck"), false);
         const model = h.records[1].models.find(model => model.id === "fixture-qoduck");
@@ -206,7 +203,7 @@ test("Qoder Global registration, authentication and discovery are region-isolate
         assert.deepEqual(chunks.at(-1).providerMetadata, { "qoder-global": {} });
     });
 
-    await t.test("Global app-only models supplement chat without overriding shared IDs or changing CN", async () => {
+    await t.test("Global app-only models supplement chat without overriding shared IDs or changing CN", async t => {
         const payload = {
             chat: [
                 { key: "auto", display_name: "Chat Auto", price_factor: 0.5, max_input_tokens: 100000 },
@@ -231,7 +228,9 @@ test("Qoder Global registration, authentication and discovery are region-isolate
         const h = host({}, {
             qoder: "pt-fixture-app-cn", "qoder-global": "pt-fixture-app-global",
         });
-        await plugin.setup(h.ctx);
+        t.after(await plugin.setup(h.ctx));
+        await waitFor(() => h.records[0].models.some(model => model.id === "chat-only")
+            && h.records[1].models.some(model => model.id === "lmodel"));
         const cn = h.records.find(record => record.info.id === "qoder");
         const global = h.records.find(record => record.info.id === "qoder-global");
         assert.deepEqual(cn.models.map(model => model.id), ["auto", "qmodel_38max", "chat-only"]);

@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { Schema } from "effect";
-import { Model } from "@opencode/schema/model";
-import { Provider } from "@opencode/schema/provider";
 import { Host } from "@opencode/plugin/host";
 import plugin from "../src/index.js";
 import { discoverModels } from "../src/providers/qoder/models.js";
+import { providerState, waitFor } from "./provider-host.mjs";
 
 function host(options = {}, key) {
     const records = [], hooks = [], integrations = new Map(), methods = [], defaults = [];
@@ -31,16 +29,7 @@ function host(options = {}, key) {
                 async resolve() { state.resolves++; return { type: "key", key: state.key }; },
             },
         },
-        provider: {
-            async transform(fn) {
-                fn({ add(record) {
-                    // Validate against the actual installed 2.x schemas, not a handwritten shape.
-                    Schema.decodeUnknownSync(Provider.Info)(record.info);
-                    for (const model of record.models) Schema.decodeUnknownSync(Model.Info)(model);
-                    records.push(record);
-                } });
-            },
-        },
+        ...providerState(records),
         model: { async transform(fn) { fn({ default: { set(...args) { defaults.push(args); } } }); } },
         aisdk: { async hook(name, run, scope) { hooks.push({ name, run, scope }); } },
     };
@@ -201,7 +190,8 @@ test("live model discovery is isolated and preserves advertised model limits", a
         throw new Error(`Unexpected fetch: ${url}`);
     };
     const h = host({}, "pt-v2-discovery");
-    await plugin.setup(h.ctx);
+    t.after(await plugin.setup(h.ctx));
+    await waitFor(() => h.records[0].models.some(model => model.id === "custom-model"));
     const live = h.records[0].models.find(model => model.id === "custom-model");
     assert.equal(live.name, "Custom · 0.5×（原 1×）");
     assert.equal(live.modelID, "custom-model");

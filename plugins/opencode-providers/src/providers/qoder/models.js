@@ -8,25 +8,34 @@ function priceFactor(value) {
     return Number.isFinite(factor) && factor >= 0 ? factor : undefined;
 }
 
-// Discovery failure never hides the bundled models or blocks startup indefinitely.
-export async function discoverModels(options = {}, region = QODER_CN) {
-    const models = new Map(region.models.map(model => [model.id, structuredClone(model)]));
+export function bundledModels(region = QODER_CN) {
+    return structuredClone(region.models);
+}
+
+// An unsuccessful refresh is distinct from an empty online catalog: keep a
+// previously discovered inventory when authentication or networking fails.
+export async function fetchModels(options = {}, region = QODER_CN, signal) {
+    const models = new Map(bundledModels(region).map(model => [model.id, model]));
     if (options.discoverModels === false || !options[CONNECTION_PAT])
-        return [...models.values()];
+        return;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6000);
+    const requestSignal = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
     try {
-        const credentials = await resolveQoderCredentials(options, controller.signal, region);
+        requestSignal.throwIfAborted();
+        const credentials = await resolveQoderCredentials(options, requestSignal, region);
         const headers = buildAuthHeaders("", region.modelListURL, {
             userID: credentials.userID, authToken: credentials.access,
             name: credentials.name, email: credentials.email, machineID: credentials.machineID,
         });
         const response = await fetch(region.modelListURL, {
             headers: { ...headers, Accept: "application/json", "User-Agent": USER_AGENT },
-            signal: controller.signal,
+            signal: requestSignal,
         });
-        if (!response.ok) return [...models.values()];
+        if (!response.ok) return;
         const data = await response.json();
+        if (!Array.isArray(data?.chat) && !Array.isArray(data?.models)
+            && !(region.region === "global" && Array.isArray(data?.app))) return;
         const list = [...(Array.isArray(data?.chat) ? data.chat : Array.isArray(data?.models) ? data.models : [])];
         // Global advertises some callable models (including QoDuck) only in app.
         // Keep chat metadata authoritative for shared IDs; task-specific groups
@@ -44,7 +53,7 @@ export async function discoverModels(options = {}, region = QODER_CN) {
             const bundled = models.get(entry.key);
             models.set(entry.key, {
                 id: entry.key,
-                name: entry.display_name || entry.displayName || entry.key,
+                name: [entry.display_name, entry.displayName, entry.key].find(value => typeof value === "string" && value.trim()),
                 priceFactor: priceFactor(entry.price_factor),
                 originalPriceFactor: priceFactor(entry.original_price_factor),
                 reasoning: typeof entry.is_reasoning === "boolean" ? entry.is_reasoning : bundled?.reasoning ?? false,
@@ -56,10 +65,15 @@ export async function discoverModels(options = {}, region = QODER_CN) {
                 maxTokens: bundled?.maxTokens ?? 32768,
             });
         }
+        requestSignal.throwIfAborted();
+        return [...models.values()];
     } catch {
-        // Keep the offline inventory when authentication, networking or decoding fails.
+        // The caller keeps its current inventory; never publish a partial refresh.
     } finally {
         clearTimeout(timer);
     }
-    return [...models.values()];
+}
+
+export async function discoverModels(options = {}, region = QODER_CN) {
+    return await fetchModels(options, region) ?? bundledModels(region);
 }

@@ -17,12 +17,21 @@ export default Plugin.define({
             if (!providers.has(name))
                 throw new Error(`opencode-providers: unknown provider '${name}'`);
         }
-        for (const [name, setup] of providers) {
-            const config = options[name] ?? {};
-            if (config === null || typeof config !== "object" || Array.isArray(config))
-                throw new Error(`opencode-providers: providers.${name} must be an object`);
-            if (config.enabled === false) continue;
-            await setup(ctx, config);
+        const cleanups = [];
+        const cleanup = () => { for (const stop of cleanups.toReversed()) stop(); };
+        try {
+            for (const [name, setup] of providers) {
+                const config = options[name] ?? {};
+                if (config === null || typeof config !== "object" || Array.isArray(config))
+                    throw new Error(`opencode-providers: providers.${name} must be an object`);
+                if (config.enabled === false) continue;
+                const stop = await setup(ctx, config);
+                if (stop) cleanups.push(stop);
+            }
+        } catch (error) {
+            cleanup();
+            throw error;
         }
+        return cleanup;
     },
 });
