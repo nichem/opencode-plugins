@@ -12,6 +12,7 @@ import { formatReset, formatValue, remaining } from "./src/data.ts";
 import { milliseconds } from "./src/options.ts";
 import { QuotaPanel } from "./src/panel.ts";
 import { QuotaRPC } from "./src/rpc.ts";
+import { createCommand } from "./src/create-command.ts";
 export default {
   id: "opencode-quota.tui",
   setup(ctx) {
@@ -49,6 +50,14 @@ export default {
     });
     const stopSwitch = ctx.data.on("credential.switched", () => panel.invalidate());
     const stopUpdate = ctx.data.on("credential.updated", () => panel.invalidate());
+    const stopInstalled = rpc.events.on("installed", ({
+      data: {
+        providerID
+      }
+    }) => {
+      if (panel.state.selection?.providerID === providerID) panel.invalidate();
+    });
+    const create = createCommand(ctx);
     ctx.keymap.layer(() => ({
       mode: "global",
       commands: [{
@@ -60,10 +69,20 @@ export default {
           name: "quota-refresh"
         },
         run: () => panel.refresh()
+      }, {
+        id: "quota.create",
+        title: "为当前供应商编写额度脚本",
+        group: "Quota",
+        palette: true,
+        slash: {
+          name: "quota-create"
+        },
+        run: create
       }]
     }));
     return () => {
       panel.dispose();
+      stopInstalled();
       stopSwitch();
       stopUpdate();
       stopSidebar();

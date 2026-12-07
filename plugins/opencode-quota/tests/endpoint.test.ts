@@ -28,6 +28,8 @@ async function fixture(t: TestContext, input: { provider?: Source; models?: Mode
   const active = t.mock.fn(async () => ({ type: "credential" }))
   const credential = t.mock.fn(async () => ({ type: "key", key: "fixture-gateway-key-only" }))
   const cleanup = await plugin.setup({ options: input.options ?? {}, location: { directory: tmpdir() },
+    tool: { transform: async () => ({ dispose: async () => {} }) },
+    session: { hook: async () => ({ dispose: async () => {} }) },
     provider: { get: async () => ({ data: provider }) }, model: { list },
     integration: { connection: { active, resolve: credential } },
     rpc: { register: async (_schema: unknown, handlers: { query: typeof handler }) => {

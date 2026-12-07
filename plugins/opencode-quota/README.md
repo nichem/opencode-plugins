@@ -1,6 +1,6 @@
 # OpenCode Quota
 
-OpenCode **2.1.x** 的右侧额度面板。始终只显示当前模型所属供应商；切换模型时在原位置更新，同一供应商内切换模型也会重新查询。模型选择来自 TUI 的 `ui.model.current()`，展示通过官方 `sidebar.content` 插槽追加。
+OpenCode **2.x** 的右侧额度面板，使用 **2.1.0** 插件 API。始终只显示当前模型所属供应商，切换模型时在原位置更新，同一供应商内切换模型也会重新查询。模型选择来自 TUI 的 `ui.model.current()`，展示通过官方 `sidebar.content` 插槽追加。
 
 默认内置 **OpenCode Go、DeepSeek、智谱 / Z.AI Coding Plan、Kimi For Coding**，其他供应商通过用户的 JavaScript 脚本提供额度。查询只读取连接和额度，不修改供应商、模型请求或 OpenCode 的其他设置。
 
@@ -65,6 +65,18 @@ Kimi 调用 `GET https://api.kimi.com/coding/v1/usages`，国际站为 `https://
 
 ## 自定义供应商脚本
 
+### 用当前模型生成
+
+1. 选择目标供应商的模型，在 TUI 执行 `/quota-create`。如果该供应商已配置脚本，或额度目录中已有该供应商的脚本，弹窗默认选中“保留现有脚本”。选择“创建新脚本”才会启动新的编写会话。
+2. AI 会先核对供应商、地区和连接地址，自行查询官方文档、SDK 或 CLI，编写脚本并测试额度接口。资料不足或测试遇到无法自行解决的问题时，AI 会在该会话中向你询问。需要鉴权时由插件使用 OpenCode 已保存的连接。
+3. 插件在服务端试运行脚本，检查 `fetch` 请求成功且返回符合下文格式的额度项。通过后将脚本保存到服务端用户的 `~/.config/opencode/quota/`，更新对应服务端插件配置中的 `providers[providerID].script` 为绝对路径，并刷新当前供应商的侧栏。有旧脚本时使用新文件名。取消、测试失败或检测到同一供应商配置冲突时，原配置和原脚本继续保留。
+
+写入前会在 OpenCode 状态目录的 `opencode-quota/backups/` 备份配置。编写会话遵循 OpenCode 的工具权限，执行或写入需要授权时会按当前权限设置提示。
+
+服务端配置使用 UTF-8 BOM 时，备份和写回都保留 BOM。已有脚本也可以通过 OpenCode 的 `{env:QUOTA_SCRIPT_PATH}` 指定。确认另写时，弹窗显示配置中的占位符。新脚本测试通过后，插件只把当前供应商的 `script` 改为新文件的绝对路径。
+
+### 手动配置
+
 仅在**服务端配置**的本插件条目中配置 `providers`，以当前模型的准确 `providerID` 为键。已有供应商的 ID 可从模型列表确认。
 
 ```jsonc
@@ -85,7 +97,7 @@ Kimi 调用 `GET https://api.kimi.com/coding/v1/usages`，国际站为 `https://
 }
 ```
 
-支持 `.mjs`，以及按所在目录模块规则解释的 `.js`；推荐 `.mjs`。`~/` 跟随服务端用户目录，相对路径以服务端当前项目目录为基准，也可使用绝对路径。无需把脚本添加为 OpenCode 插件。每次查询重新加载脚本，修改后刷新即可生效。为任一内置供应商的准确 ID 配置脚本可覆盖其内置适配器。
+支持 `.mjs`，以及按所在目录模块规则解释的 `.js`。请使用服务端文件系统的绝对路径，或用 `~/` 表示服务端用户主目录。例如 `~/.config/opencode/quota/my-provider.mjs` 可继续使用。对于 `./quota.mjs`、`../quota.mjs`、`scripts/quota.mjs` 等相对路径，插件会在读取凭据前跳过查询。切换到该供应商时，右侧会显示被跳过的路径，并建议修改配置或执行 `/quota-create`。这条规则也适用于覆盖内置供应商的脚本。每次查询重新加载脚本，手动修改后可用 `/quota-refresh` 刷新。
 
 脚本默认导出一个函数，返回对象或返回该对象的 Promise：
 
@@ -162,7 +174,9 @@ node scripts/smoke.mjs 'C:/path/to/opencode.exe'
 
 修改 `tui.tsx` 后执行 `npm run build:tui`，并将生成的 `tui.js` 一起提交；`npm run check` 会检查产物是否与源码一致。构建仅转换本插件的 JSX，Solid/OpenTUI 仍由宿主运行时提供。不要将命令命名为 `build` 或增加安装生命周期脚本，以免 npm 为 Git 依赖启动预构建。
 
-单元测试使用 Node.js 24+，覆盖内置供应商的新旧 API 数据、Kimi 数据冲突、国内 / 国际站请求隔离、供应商 / 模型 / 变体地址校验、代理地址在读取凭据前被拦截、脚本覆盖内置查询、脚本错误与超时、凭据脱敏、取消、快速切换模型、保留旧数据和账号失效。新增供应商接口使用模拟响应验证，不将此视为真实账号联调。host 检查将分发文件复制到临时 `node_modules`，不带开发用 `tsconfig.json`，并实际加载服务端与预编译 TUI 入口。原生 smoke 使用临时配置、数据库和人工构造的供应商/Key，检查实际 OpenCode 2.1.0 的 RPC、代理模型拦截、连接读取及 Worker 行为，不调用付费模型，不读取用户 agent 文档或真实配置。OpenTUI 的独立运行环境另需满足其 Node/Bun 引擎要求；正常使用由 OpenCode 内置运行时负责。
+单元测试使用 Node.js 24+，覆盖内置接口数据、供应商和模型的地址校验、凭据脱敏、超时与取消、模型切换、脚本路径检查、创建确认、JSONC 备份及并发写入。host 检查用 OpenCode 2.1.0 的加载器，从临时 `node_modules` 加载分发的服务端和预编译 TUI 入口。
+
+原生 smoke 已在 OpenCode 2.4.5 验证。它使用临时配置、数据库、离线模型和本地模拟额度接口，检查代理模型拦截、连接读取和 Worker 超时，并从创建会话一路验证到新脚本生效、旧文件保留。供应商真实账号的接口和余额由用户执行 `/quota-create` 时验证。
 
 `check:install` 另用分发文件创建临时 Git 子目录包，通过 OpenCode 2.1.0 的 npm 安装器从空缓存安装，再加载两个入口。它会下载运行依赖，不连接开发目录的 `node_modules`，不修改用户配置。
 

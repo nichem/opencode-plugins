@@ -10,14 +10,28 @@ const Item = Schema.Struct({
   resetsAt: Schema.optionalKey(Schema.String),
 })
 
+const Selection = Schema.Struct({
+  providerID: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
+  modelID: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
+})
+const standard = Schema.toStandardSchemaV1
+const creationErrors = { quota_create: standard(Schema.Struct({})) }
 export const QuotaRPC = Rpc.define({
   id: "opencode-quota",
   methods: {
+    plan: {
+      input: standard(Selection),
+      errors: creationErrors,
+      output: standard(Schema.Struct({ previous: Schema.Array(Schema.String), revision: Schema.String })),
+    },
+    start: {
+      errors: creationErrors,
+      input: standard(Schema.Struct({ ...Selection.fields, revision: Schema.String, confirmed: Schema.Boolean,
+        variant: Schema.optionalKey(Schema.String) })),
+      output: standard(Schema.Struct({ sessionID: Schema.String })),
+    },
     query: {
-      input: Schema.toStandardSchemaV1(Schema.Struct({
-        providerID: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
-        modelID: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
-      })),
+      input: standard(Selection),
       output: Schema.toStandardSchemaV1(Schema.Struct({
         providerID: Schema.String,
         modelID: Schema.String,
@@ -29,5 +43,5 @@ export const QuotaRPC = Rpc.define({
       })),
     },
   },
-  events: {},
+  events: { installed: { schema: standard(Schema.Struct({ providerID: Schema.String })) } },
 })

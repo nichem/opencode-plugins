@@ -1,7 +1,7 @@
 import type { Credential } from "@opencode/plugin"
 import { builtins, QuotaEndpointError } from "./builtins.ts"
 import { normalize, QuotaError, type QuotaData, type QuotaResult, type Selection } from "./data.ts"
-import type { Options } from "./options.ts"
+import { absoluteScript, type Options } from "./options.ts"
 import { runScript } from "./script.ts"
 
 export type Credentials = {
@@ -29,11 +29,30 @@ export class QuotaService {
 
   close() { this.closed.abort() }
 
+  async testCandidate(selection: Selection, candidate: string, requestSignal: AbortSignal, origin?: string) {
+    const signal = AbortSignal.any([requestSignal, this.closed.signal, AbortSignal.timeout(this.config.timeoutMs)])
+    try {
+      signal.throwIfAborted()
+      const credential = await abortable(this.credentials.resolve(selection.providerID).catch(() => {
+        throw new QuotaError("无法读取当前供应商的连接，请检查 /connect 后重试。")
+      }), signal)
+      normalize(await runScript(candidate, selection, credential, signal, { origin }))
+    } catch (error) {
+      if (signal.aborted && !requestSignal.aborted && !this.closed.signal.aborted)
+        throw new QuotaError("额度脚本测试超时，请核实接口或调整额度插件 timeoutMs。")
+      throw error
+    }
+  }
+
   async query(selection: Selection, requestSignal: AbortSignal): Promise<QuotaResult> {
-    const script = this.config.providers.get(selection.providerID)
+    const configured = this.config.providers.get(selection.providerID)
+    const script = configured && absoluteScript(configured)
+    if (configured && !script)
+      return { ...selection, status: "unconfigured", items: [],
+        message: `已跳过相对路径额度脚本 ${configured.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")}。请改用绝对路径、~/ 开头的路径，或运行 /quota-create。` }
     const builtin = builtins.get(selection.providerID)
     if (!script && !builtin)
-      return { ...selection, status: "unconfigured", items: [], message: "此供应商尚未配置额度脚本" }
+      return { ...selection, status: "unconfigured", items: [], message: "此供应商尚未配置额度脚本，可运行 /quota-create 创建" }
     const signal = AbortSignal.any([requestSignal, this.closed.signal, AbortSignal.timeout(this.config.timeoutMs)])
     try {
       signal.throwIfAborted()

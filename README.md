@@ -14,7 +14,7 @@
 | [opencode-goal（旧版兼容）](./plugins/opencode-goal/README.md) | 仅用于 OpenCode < 2.2.1；新版使用原生目标管理 | `/goal` | 仅旧版需要 `opencode.json` + `cli.json` |
 | [opencode-message-delete](./plugins/opencode-message-delete/README.md) | 每次删除末尾一条 AI 消息，保留项目文件 | `/delete-last-message` | `cli.json` |
 | [opencode-agents](./plugins/opencode-agents/README.md) | 从插件自带 Markdown 注册 agent | agent 选择器 | `opencode.json` |
-| [opencode-quota](./plugins/opencode-quota/README.md) | 当前供应商额度，内置 Go、DeepSeek、智谱 / Z.AI Coding Plan、Kimi For Coding，支持自定义 JS | 右侧栏、`/quota-refresh` | `opencode.json` + `cli.json` |
+| [opencode-quota](./plugins/opencode-quota/README.md) | 当前供应商额度，内置 Go、DeepSeek、智谱 / Z.AI Coding Plan、Kimi For Coding，支持自定义 JS | 右侧栏、`/quota-create`、`/quota-refresh` | `opencode.json` + `cli.json` |
 | [opencode-deepseek-skills](./plugins/opencode-deepseek-skills/README.md) | Search / Fetch / OCR / ASR / TTS 技能，默认隐藏，按会话开启；从旧 websearch 升级并复用 DSS 凭据 | `/deepseek-skills` | `opencode.json` + `cli.json` |
 | [opencode-ui](./plugins/opencode-ui/README.md) | 思考中实时计时、展开内容末尾一键收起 | 思考标题与末尾、`/ui-enhance-status` | `cli.json` |
 | [opencode-deepseek-behavior](./plugins/opencode-deepseek-behavior/README.md) | DeepSeek 进度沟通、讨论边界与提交授权提示词，默认开启并持久化 | 右侧点击开关、`/deepseek-behavior` | `opencode.json` + `cli.json` |
@@ -174,6 +174,8 @@ OpenCode 旧版本可继续使用本仓库基于 `mirsella/opencode-goal 0.4.3` 
 右侧只显示当前所选模型所属供应商的一张额度卡片，切换模型时在原位置更新。内置 OpenCode Go、DeepSeek 余额、智谱 / Z.AI Coding Plan 和 Kimi For Coding 订阅额度，凭据直接使用 `/connect` 保存的当前连接。Go 展示 5 小时、每周、每月三个窗口；Coding Plan 展示接口提供的周期、剩余比例和重置时间。智谱和 Kimi 支持国内 / 国际站，Kimi 的月度窗口仅在接口返回时展示。
 
 其他供应商可在服务端插件选项中按 `providerID` 指定 `.js` / `.mjs` 脚本；为内置供应商配置脚本也可覆盖默认查询。准确的供应商 ID、接口和支持范围见[额度插件文档](./plugins/opencode-quota/README.md#其他内置供应商)。
+
+选择模型后执行 `/quota-create`，AI 会先查供应商官方资料并测试额度接口，遇到无法解决的问题才向你询问。通过测试的新脚本保存在服务端 `~/.config/opencode/quota/`，插件会为当前供应商写入绝对路径并刷新侧栏。已有脚本时会先询问是否另写，原文件保留。手动配置支持以 `~/` 开头的路径，也支持通过 `{env:QUOTA_SCRIPT_PATH}` 指定绝对路径。切换到配置了相对路径的供应商时，右侧会显示跳过原因和修复建议。
 
 内置查询会在读取凭据前校验供应商、模型及变体的实际接口地址；自定义地址或代理需配置额度脚本。Kimi 同一周期的新旧额度数据冲突时显示查询失败，保留上次数据，不将冲突结果显示为满额度。
 

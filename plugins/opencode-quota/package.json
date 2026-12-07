@@ -30,7 +30,9 @@
   },
   "dependencies": {
     "@opencode/plugin": "2.1.0",
-    "effect": "4.0.1"
+    "@opencode/util": "2.1.0",
+    "effect": "4.0.1",
+    "jsonc-parser": "3.3.1"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.6.6",

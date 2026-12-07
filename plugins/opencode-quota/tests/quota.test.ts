@@ -1,11 +1,11 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { mkdtemp, writeFile, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join, resolve, sep } from "node:path"
 import { normalize, formatReset, formatValue, remaining, type QuotaResult } from "../src/data.ts"
 import { GO_USAGE_URL, parseGo, queryGo } from "../src/go.ts"
-import { options } from "../src/options.ts"
+import { absoluteScript, options } from "../src/options.ts"
 import { QuotaPanel } from "../src/panel.ts"
 import { QuotaService } from "../src/service.ts"
 
@@ -241,7 +241,7 @@ test("redacting short keys preserves field names and RPC structure", async () =>
 })
 
 test("credential resolution is also bounded by the query timeout", async () => {
-  const service = new QuotaService({ timeoutMs: 100, providers: new Map([["fixture", "unused.mjs"]]) }, {
+  const service = new QuotaService({ timeoutMs: 100, providers: new Map([["fixture", join(tmpdir(), "unused.mjs")]]) }, {
     resolve: async () => new Promise(() => {}),
   })
   const keepAlive = setTimeout(() => {}, 1000)
@@ -382,9 +382,20 @@ test("same selection does not duplicate requests; project changes and cleanup ca
   assert.equal(signals[1].aborted, true)
 })
 
-test("script options resolve local paths and reject entries without scripts or non-JS entries", () => {
-  const root = resolve(tmpdir())
-  assert.equal(options({ providers: { fixture: { script: "quota.mjs" } } }, root).providers.get("fixture"), join(root, "quota.mjs"))
-  assert.throws(() => options({ providers: { fixture: { key: "must-not-be-used" } } }, root), /script/)
-  assert.throws(() => options({ providers: { fixture: { script: "quota.txt" } } }, root), /mjs/)
+test("relative scripts are reported for the selected provider before resolving credentials, including built-in providers", async () => {
+  const path = join(tmpdir(), "fixture.mjs")
+  assert.equal(absoluteScript(path), path)
+  for (const homePath of ["~/quota/fixture.mjs", "~\\quota\\fixture.mjs"])
+    assert.equal(absoluteScript(homePath), join(process.env.OPENCODE_TEST_HOME ?? homedir(), "quota", "fixture.mjs"))
+  for (const script of ["quota.mjs", "./quota.mjs", "../quota.mjs", ...(process.platform === "win32" ? ["C:quota.mjs", "\\quota.mjs"] : [])]) {
+    const config = options({ providers: { deepseek: { script } } })
+    const service = new QuotaService(config, { resolve: async () => assert.fail("relative script read a credential") })
+    const result = await service.query({ providerID: "deepseek", modelID: "m" }, new AbortController().signal)
+    assert.equal(result.status, "unconfigured")
+    assert.ok(result.message!.includes(script))
+    assert.match(result.message!, /绝对路径.*quota-create/)
+    service.close()
+  }
+  assert.throws(() => options({ providers: { fixture: { key: "must-not-be-used" } } }), /script/)
+  assert.throws(() => options({ providers: { fixture: { script: join(tmpdir(), "quota.txt") } } }), /mjs/)
 })
