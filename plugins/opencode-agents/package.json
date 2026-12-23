@@ -6,7 +6,7 @@
   "description": "OpenCode 2.x agents loaded from bundled Markdown documents",
   "main": "./index.js",
   "exports": { ".": "./index.js" },
-  "files": ["index.js", "src", "agents", "README.md"],
+  "files": ["index.js", "src", "agents", "knowledge", "README.md"],
   "engines": { "node": ">=24" },
   "scripts": {
     "check": "node --check index.js && node --check src/load.js",

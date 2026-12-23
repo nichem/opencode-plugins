@@ -139,7 +139,7 @@ Qoder 国际版与中国区可同时连接，凭据、接口和模型列表相�
 opencode plugin add 'git+https://github.com/nichem/opencode-plugins.git#main::path:plugins/opencode-agents'
 ```
 
-插件从随包分发的 `agents/` Markdown 文档注册 agent，无需复制到本机 agent 目录。注册名称统一带 `bundled-` 前缀，支持 `review.zh.md` 这类点分隔文件名，可在 agent 选择器中选择；具体可见性取决于文档中的 `mode` 和 `hidden` 设置。
+插件从随包分发的 `agents/` Markdown 文档注册 agent，无需复制到本机 agent 目录。注册名称统一带 `bundled-` 前缀，支持 `review.zh.md` 这类点分隔文件名，可在 agent 选择器中选择；具体可见性取决于文档中的 `mode` 和 `hidden` 设置。插件同时随包分发富江破甲知识库（`knowledge/fujiang/`，9 类 167 条 + `kb-search.mjs`）；`bundled-fujiang` 提示词里的 `{{FUJIANG_KB_ROOT}}` 会在注册时解析为该目录在本机插件安装位置下的绝对路径。
 
 只需配置服务端入口，不需要添加到 `cli.json`。文档格式和更新方法见 [Agent 插件说明](./plugins/opencode-agents/README.md)。
 

@@ -4,6 +4,8 @@ OpenCode 2.x 服务端插件。读取插件自带 `agents/` 目录中的 Markdow
 
 已提交的 `agents/` 文档随插件分发。新增文档默认由 `.gitignore` 排除，需经授权显式加入 Git 后才会公开发布。
 
+随包附带 `knowledge/fujiang/`：9 类富江知识库（167 条 + 每类 `SKILL.md`）和 `kb-search.mjs`（零依赖 Node 脚本）。`bundled-fujiang` 的提示词通过 `{{FUJIANG_KB_ROOT}}` 占位符引用它，详见下文。
+
 ## 安装
 
 通过公开仓库安装，无需 GitHub 凭据：
@@ -50,6 +52,18 @@ permissions:
 - 格式错误会阻止本次注册，错误信息不回显正文或 YAML 内容。
 
 文档随仓库公开发布后，任何人都能读取。不要在预设中写入密钥或私人资料。
+
+正文里可以使用 `{{FUJIANG_KB_ROOT}}` 占位符，注册前会被替换为本插件 `knowledge/fujiang/` 目录的绝对路径（正斜杠，不带末尾斜杠）。只有这一个内置变量；其余内容原样保留。
+
+## 内置知识库
+
+`knowledge/fujiang/` 随插件分发：9 个分类、167 条条目 + 9 个分类 `SKILL.md`，来源与许可见 `knowledge/fujiang/NOTICE.txt` 和各 `LICENSE-*.txt`。
+
+- 入口：先读 `triage/SKILL.md`（工作方法 / 严重度分档 / 报告模板），再读对应分类的 `SKILL.md`。
+- 检索脚本：`node "<插件安装目录>/knowledge/fujiang/kb-search.mjs" --port 80 --product php --keyword windows --cve 2024-4577 --severity critical --limit 8`；权重为端口 40 / 产品 30 / CVE 20 / 关键词 20 / 严重度 5。`--list` 列分类，`--json` 输出 JSON。
+- 脚本只读本目录的 md，结果给出相对知识库根目录的 `path`，命中后再 Read 正文。
+
+`bundled-fujiang` 的提示词已写明上述流程。
 
 ## 验证
 

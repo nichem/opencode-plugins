@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadAgents, parseAgent, registerAgents } from "../src/load.js";
+import { loadAgents, parseAgent, registerAgents, renderAgentPlaceholders } from "../src/load.js";
 
 test("plain Markdown and v2 frontmatter become agent definitions", () => {
     assert.equal(parseAgent("Test prompt", "review.md").id, "bundled-review");
@@ -55,6 +55,16 @@ test("only fixture Markdown is loaded and duplicate names fail", async () => {
         await assert.rejects(loadAgents(dir), /duplicate/);
         assert.deepEqual(await loadAgents(join(dir, "missing")), []);
     } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("agent prompt placeholders render without mutating the parsed agent", () => {
+    const agent = parseAgent("Bundle location: {{FUJIANG_KB_ROOT}}/triage/SKILL.md", "fujiang.md");
+    const rendered = renderAgentPlaceholders(agent, { FUJIANG_KB_ROOT: "C:/cache/knowledge/fujiang" });
+    assert.equal(rendered.system, "Bundle location: C:/cache/knowledge/fujiang/triage/SKILL.md");
+    assert.equal(rendered.id, "bundled-fujiang");
+    assert.equal(agent.system, "Bundle location: {{FUJIANG_KB_ROOT}}/triage/SKILL.md");
+    assert.equal(renderAgentPlaceholders(agent, {}), agent);
+    assert.equal(renderAgentPlaceholders(parseAgent("No placeholder here", "plain.md"), { FUJIANG_KB_ROOT: "x" }).system, "No placeholder here");
 });
 
 test("registration leaves existing agents untouched", () => {

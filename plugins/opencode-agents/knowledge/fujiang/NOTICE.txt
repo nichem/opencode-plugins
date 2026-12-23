@@ -1,0 +1,19 @@
+富江（fujiang）资产来源与许可
+================================
+
+1. Agent 提示词 — plugins/opencode-agents/agents/fujiang.md（§0–§12 内核 + §13 检索说明）
+   来源: https://github.com/enticingns/fujiang-armor (prompts/fujiang.md, v0.9.4)
+   许可: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+         (CC BY-NC-SA 4.0) + 原作者附加条款
+   许可全文: LICENSE-fujiang-armor.txt
+   修改说明: §13「本地知识库检索」为集成新增；知识库路径改为 {{FUJIANG_KB_ROOT}} 占位符，
+             由 opencode-agents 注册时替换为实际安装路径。
+
+2. 知识库条目 — plugins/opencode-agents/knowledge/fujiang/<category>/*.md（9 类 167 条 + 9 个 SKILL.md）
+   来源: https://github.com/wuding129/fujiang-pojia (plugin/knowledge)
+   许可: MIT License, Copyright (c) 2026 DSH Desktop contributors
+   许可全文: LICENSE-fujiang-pojia.txt
+   原样收录，未修改正文。
+
+3. 检索脚本 — plugins/opencode-agents/knowledge/fujiang/kb-search.mjs
+   本仓库实现，纯 Node 内置模块、零依赖。

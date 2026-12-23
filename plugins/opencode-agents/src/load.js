@@ -67,6 +67,15 @@ export async function loadAgents(directory) {
     return agents;
 }
 
+export function renderAgentPlaceholders(agent, variables) {
+    if (!agent || typeof agent.system !== "string" || !variables) return agent;
+    let system = agent.system;
+    for (const [key, value] of Object.entries(variables)) {
+        system = system.split(`{{${key}}}`).join(String(value));
+    }
+    return system === agent.system ? agent : { ...agent, system };
+}
+
 export function registerAgents(editor, agents) {
     for (const agent of agents) {
         // Only check existence; never inspect another agent's prompt.
