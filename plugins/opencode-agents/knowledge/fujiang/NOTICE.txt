@@ -13,7 +13,7 @@
    来源: https://github.com/wuding129/fujiang-pojia (plugin/knowledge)
    许可: MIT License, Copyright (c) 2026 DSH Desktop contributors
    许可全文: LICENSE-fujiang-pojia.txt
-   原样收录，未修改正文。
+   收录时仅移除 `triage/SKILL.md` 中 DSH Desktop 专用接口与自动化编排段并调整顶部描述，其余正文未修改。
 
 3. 检索脚本 — plugins/opencode-agents/knowledge/fujiang/kb-search.mjs
    本仓库实现，纯 Node 内置模块、零依赖。

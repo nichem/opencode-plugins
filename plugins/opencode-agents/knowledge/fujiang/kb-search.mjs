@@ -137,6 +137,10 @@ export function parseArguments(rawArgs) {
   return opt;
 }
 
+function readMarkdown(file) {
+  return fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+}
+
 function parseFrontmatter(text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!m) return {};
@@ -165,7 +169,7 @@ export function loadEntries(rootDir = ROOT) {
     if (path.basename(file).toLowerCase() === "skill.md") continue;
     const rel = path.relative(rootDir, file).split(path.sep).join("/");
     const category = rel.split("/")[0];
-    const text = fs.readFileSync(file, "utf8");
+    const text = readMarkdown(file);
     const fm = parseFrontmatter(text);
     const title = (fm.title || text.match(/^#\s+(.+)$/m)?.[1] || path.basename(file, ".md")).trim();
     entries.push({
@@ -191,7 +195,7 @@ export function listCategories(entries, rootDir = ROOT) {
     if (!d.isDirectory() || d.name.startsWith(".")) continue;
     const skill = path.join(rootDir, d.name, "SKILL.md");
     let desc = "";
-    if (fs.existsSync(skill)) desc = parseFrontmatter(fs.readFileSync(skill, "utf8")).description || "";
+    if (fs.existsSync(skill)) desc = parseFrontmatter(readMarkdown(skill)).description || "";
     cats.push({
       category: d.name,
       entries: entries.filter((e) => e.category === d.name).length,

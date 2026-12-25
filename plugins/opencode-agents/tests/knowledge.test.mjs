@@ -64,6 +64,25 @@ test("knowledge entries parse synthetic fixtures and skip SKILL.md", async () =>
     }
 });
 
+test("BOM-prefixed fixtures keep frontmatter fields", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "opencode-kb-bom-"));
+    try {
+        await mkdir(join(dir, "fixtures"));
+        await writeFile(join(dir, "fixtures", "bom.md"), "\uFEFF" + alphaSource);
+        await writeFile(join(dir, "fixtures", "SKILL.md"), "\uFEFF---\nname: kb-bom\ndescription: Synthetic BOM index\n---\n# Index\n");
+        const entries = loadEntries(dir);
+        assert.equal(entries.length, 1);
+        assert.equal(entries[0].title, "Synthetic Alpha RCE");
+        assert.equal(entries[0].cve, "CVE-2030-1111");
+        assert.equal(entries[0].severity, "critical");
+        assert.deepEqual(entries[0].ports, [80, 443]);
+        const cats = listCategories(entries, dir);
+        assert.equal(cats[0].description, "Synthetic BOM index");
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});
+
 test("scoring follows port 40 / product 30 / cve 20 / keyword 20 / severity 5", () => {
     const entry = {
         file: "web-cms/alpha.md",
